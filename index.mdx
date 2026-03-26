@@ -1,97 +1,85 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "PlutoPrint Ruby"
+description: "Convert HTML, XML, and SVG to PDF or PNG — without a browser. Native C extension with Rack middleware and Rails integration."
 ---
 
-## Setting up
+PlutoPrint Ruby provides Ruby bindings for the [PlutoBook](https://github.com/niclaslindstedt/plutobook) rendering engine. Generate high-quality PDFs and PNG images from HTML, XML, or SVG content using a lightweight native C library — no headless Chrome, no Node.js, no subprocess overhead.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Installation" icon="gem" href="/installation">
+    Install the gem and the PlutoBook C library on macOS, Ubuntu, or Debian.
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Quick Start" icon="bolt" href="/quickstart">
+    Convert your first HTML document to PDF in under a minute.
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Rails Integration" icon="train" href="/integrations/rails">
+    Auto-register the middleware with a single initializer — no manual wiring.
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="API Reference" icon="code" href="/api/convenience-methods">
+    Explore every method, option, and type in the public API.
   </Card>
-</Columns>
+</CardGroup>
 
-## Create beautiful pages
+## Why PlutoPrint?
 
-Everything you need to create world-class documentation.
+<CardGroup cols={2}>
+  <Card title="No browser required" icon="ban">
+    Renders via the PlutoBook C library. No Chrome, no Puppeteer, no Node.js runtime.
+  </Card>
+  <Card title="Instant startup" icon="gauge-high">
+    No browser process to launch. Conversion starts immediately, even under load.
+  </Card>
+  <Card title="Low memory footprint" icon="microchip">
+    A fraction of the RAM cost of headless Chrome — safe to run inside a web worker.
+  </Card>
+  <Card title="Rack & Rails ready" icon="puzzle-piece">
+    Intercept `.pdf` and `.png` URLs automatically with a single line of middleware.
+  </Card>
+</CardGroup>
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
-  </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
-  </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
-  </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+## Get started
 
-## Need inspiration?
+<Steps>
+  <Step title="Install the C library">
+    Install PlutoBook on your system using Homebrew or apt.
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+    ```bash
+    # macOS
+    brew install plutobook
+
+    # Ubuntu / Debian
+    sudo apt-get install libplutobook-dev
+    ```
+  </Step>
+  <Step title="Add the gem">
+    Add `plutoprint-ruby` to your Gemfile and run `bundle install`.
+
+    ```ruby Gemfile
+    gem "plutoprint-ruby"
+    ```
+  </Step>
+  <Step title="Convert your first document">
+    Call a convenience method to produce a PDF file.
+
+    ```ruby
+    require "plutoprint"
+
+    Plutoprint.html_to_pdf("<h1>Hello, PlutoPrint!</h1>", "output.pdf")
+    ```
+  </Step>
+  <Step title="Add to Rails (optional)">
+    Create an initializer and the Railtie handles the rest automatically.
+
+    ```ruby config/initializers/plutoprint.rb
+    Plutoprint.configure do |config|
+      config.use_pdf_middleware = true
+    end
+    ```
+
+    Any request to `/reports/1.pdf` is now intercepted, rendered as HTML, and returned as a PDF.
+  </Step>
+</Steps>
+
+<Tip>
+  Migrating from Grover? See the [migration guide](/guides/migrating-from-grover) for a side-by-side comparison and a step-by-step upgrade path.
+</Tip>

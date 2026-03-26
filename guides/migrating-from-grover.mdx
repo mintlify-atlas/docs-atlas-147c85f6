@@ -1,0 +1,142 @@
+---
+title: "Migrating from Grover"
+description: "Step-by-step guide to replace Grover with PlutoPrint Ruby"
+---
+
+PlutoPrint Ruby is a drop-in replacement for [Grover](https://github.com/Studiosity/grover) for most Rails applications. The middleware, configuration style, and controller patterns are intentionally similar, so migration is usually a matter of renaming options and removing Chrome-specific setup.
+
+## How they compare
+
+| Aspect | Grover | PlutoPrint |
+|--------|--------|------------|
+| Engine | Headless Chrome (Puppeteer) | PlutoBook (native C) |
+| JS execution | Full browser JS | Limited |
+| CSS support | Full Chrome CSS | CSS 2.1 + some CSS 3 |
+| Memory | Heavy (Chrome process) | Lightweight |
+| Startup | Slow (browser launch) | Instant |
+| Dependencies | Node.js + Puppeteer | PlutoBook C library |
+
+## Migration steps
+
+<Steps>
+  <Step title="Replace the gem in your Gemfile">
+    Remove `grover` and add `plutoprint-ruby`:
+
+    ```ruby
+    # Remove:
+    gem "grover"
+
+    # Add:
+    gem "plutoprint-ruby"
+    ```
+
+    Then run:
+
+    ```bash
+    bundle install
+    ```
+  </Step>
+
+  <Step title="Replace the initializer">
+    Rename `config/initializers/grover.rb` to `config/initializers/plutoprint.rb` and update the contents:
+
+    ```ruby
+    # Before (config/initializers/grover.rb)
+    Grover.configure do |config|
+      config.use_pdf_middleware = true
+      config.options = {
+        margin: { top: "0.75in", right: "0.75in", bottom: "0.75in", left: "0.75in" },
+        scale: 0.8,
+        emulate_media: "screen"
+      }
+    end
+    ```
+
+    ```ruby
+    # After (config/initializers/plutoprint.rb)
+    Plutoprint.configure do |config|
+      config.use_pdf_middleware = true
+      config.options = {
+        margins: { top: "0.75in", right: "0.75in", bottom: "0.75in", left: "0.75in" },
+        media: :screen,
+        user_style: "html { zoom: 0.8; }"
+      }
+    end
+    ```
+  </Step>
+
+  <Step title="Remove the Grover require from config/application.rb">
+    PlutoPrint's Railtie handles auto-loading. Delete this line if it exists:
+
+    ```ruby
+    # Remove this line:
+    require 'grover'
+    ```
+  </Step>
+
+  <Step title="Remove manual middleware registration">
+    The Railtie registers the middleware automatically. Remove any explicit middleware lines:
+
+    ```ruby
+    # Remove this line from config/application.rb or an initializer:
+    config.middleware.use Grover::Middleware
+    ```
+  </Step>
+
+  <Step title="Update controller PDF detection">
+    The middleware env key has changed:
+
+    ```ruby
+    # Before:
+    @pdf = request.env["Rack-Middleware-Grover"]
+
+    # After:
+    @pdf = request.env["plutoprint.middleware"]
+    ```
+  </Step>
+
+  <Step title="Guard window.print() JavaScript in print layouts">
+    PlutoPrint does not execute JavaScript like Chrome does. If your print layout calls `window.print()` to trigger the browser print dialog, guard it behind the `@pdf` flag:
+
+    ```erb
+    <%# Only trigger browser print when NOT rendering via PlutoPrint %>
+    <% unless @pdf %>
+      <script>window.print();</script>
+    <% end %>
+    ```
+  </Step>
+</Steps>
+
+## What to watch for
+
+<Warning>
+  **CSS rendering differences** — PlutoPrint supports CSS 2.1 with some CSS 3. Complex flexbox or grid layouts may render differently than in Chrome. Table-based print layouts work well.
+</Warning>
+
+<Warning>
+  **JavaScript support is limited** — PlutoPrint does not run JavaScript the way a browser does. Guard any browser-specific JS (DOM manipulation, dynamic content loading) behind `unless @pdf` to prevent errors or blank output.
+</Warning>
+
+<Warning>
+  **No direct `scale` option** — Grover's `scale: 0.8` has no direct equivalent. Use PlutoPrint's `user_style` option instead:
+
+  ```ruby
+  # Grover:
+  config.options = { scale: 0.8 }
+
+  # PlutoPrint equivalent:
+  config.options = { user_style: "html { zoom: 0.8; }" }
+  ```
+</Warning>
+
+<Warning>
+  **Media type option name changed** — Grover uses `emulate_media: "screen"` (a string). PlutoPrint uses `media: :screen` (a symbol).
+
+  ```ruby
+  # Grover:
+  config.options = { emulate_media: "screen" }
+
+  # PlutoPrint:
+  config.options = { media: :screen }
+  ```
+</Warning>

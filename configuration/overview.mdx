@@ -1,0 +1,152 @@
+---
+title: "Configuration"
+description: "Configure PlutoPrint Ruby project-wide defaults and per-request options"
+---
+
+PlutoPrint uses a three-tier configuration system. Options merge in order — each tier overrides the previous, with deep merging for nested hashes like `margins`.
+
+<Steps>
+  <Step title="Gem defaults">
+    Applied to every render unless overridden. These are the built-in fallbacks:
+
+    | Option | Default |
+    |--------|---------|
+    | `size` | `:a4` |
+    | `margins` | `:normal` (1in all sides) |
+    | `media` | `:print` |
+    | `user_style` | `nil` |
+    | `user_script` | `nil` |
+  </Step>
+
+  <Step title="Initializer (project-wide)">
+    Use `Plutoprint.configure` to set defaults for your entire application. In Rails, place this in `config/initializers/plutoprint.rb`.
+
+    ```ruby config/initializers/plutoprint.rb
+    Plutoprint.configure do |config|
+      config.use_pdf_middleware = true
+      config.use_png_middleware = false
+      config.root_url = nil
+      config.ignore_path = nil
+      config.ignore_request = nil
+
+      config.options = {
+        size: :letter,
+        margins: {
+          top: "0.75in",
+          right: "0.75in",
+          bottom: "0.75in",
+          left: "0.75in"
+        },
+        media: :screen,
+        user_style: "html { zoom: 0.8; }"
+      }
+    end
+    ```
+  </Step>
+
+  <Step title="Per-request overrides">
+    Override options for a specific action using `Plutoprint.set_options`. This is thread-safe — options are stored in the request env.
+
+    ```ruby app/controllers/reports_controller.rb
+    class ReportsController < ApplicationController
+      before_action :set_pdf_options, only: [:wide_report]
+
+      private
+
+      def set_pdf_options
+        Plutoprint.set_options(request, size: :letter, margins: { top: "0.5in" })
+      end
+    end
+    ```
+  </Step>
+</Steps>
+
+## Middleware configuration
+
+These settings control which request types the Rack middleware intercepts.
+
+<ParamField path="config.use_pdf_middleware" type="boolean" default="true">
+  Enable `.pdf` URL interception. When `true`, any request ending in `.pdf` is intercepted: the extension is stripped, the HTML response is rendered, then converted to PDF and returned with `Content-Type: application/pdf`.
+</ParamField>
+
+<ParamField path="config.use_png_middleware" type="boolean" default="false">
+  Enable `.png` URL interception. Works the same as PDF interception when enabled.
+</ParamField>
+
+<ParamField path="config.root_url" type="string" default="nil">
+  Override the base URL used for resolving relative asset paths (images, stylesheets). Useful when PlutoPrint cannot automatically determine the host.
+
+  ```ruby
+  config.root_url = "https://app.example.com"
+  ```
+</ParamField>
+
+## Ignoring paths and requests
+
+Use `ignore_path` or `ignore_request` to opt specific routes out of PDF/PNG conversion.
+
+<ParamField path="config.ignore_path" type="string | Regexp | Proc" default="nil">
+  Skip conversion for matching request paths. Accepts a `String` prefix, a `Regexp` pattern, or a `Proc` that receives the path string.
+
+  <CodeGroup>
+
+  ```ruby String prefix
+  # Skip all paths starting with /admin
+  config.ignore_path = "/admin"
+  ```
+
+  ```ruby Regexp pattern
+  # Skip paths containing /api/
+  config.ignore_path = /\/api\//
+  ```
+
+  ```ruby Proc
+  # Skip paths with a query parameter
+  config.ignore_path = ->(path) { path.start_with?("/webhooks") }
+  ```
+
+  </CodeGroup>
+</ParamField>
+
+<ParamField path="config.ignore_request" type="Proc" default="nil">
+  Skip conversion based on the full `Rack::Request` object. Useful when you need access to headers, cookies, or query parameters.
+
+  ```ruby
+  config.ignore_request = ->(request) { request.params["skip_pdf"] }
+  ```
+</ParamField>
+
+## Rendering options
+
+The `config.options` hash sets project-wide rendering defaults that override the gem defaults.
+
+```ruby
+config.options = {
+  size: :letter,
+  margins: :normal,
+  media: :print,
+  user_style: nil,
+  user_script: nil
+}
+```
+
+See the [Options Reference](/configuration/options-reference) for full details on each option.
+
+## Deep merge behavior
+
+When per-request options override project-wide options, nested hashes are deep-merged rather than replaced. This means you can override a single margin side without resetting the others.
+
+```ruby
+# Project-wide config sets all four sides
+config.options = {
+  margins: { top: "1in", right: "1in", bottom: "1in", left: "1in" }
+}
+
+# Per-request override changes only the top margin;
+# right, bottom, and left remain "1in"
+Plutoprint.set_options(request, margins: { top: "0.5in" })
+```
+
+<Note>
+  Deep merge applies to any nested hash in the options. Top-level scalar values (like `size` and `media`) are replaced outright.
+</Note>

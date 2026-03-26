@@ -1,0 +1,59 @@
+---
+title: "Installation"
+description: "Install the PlutoBook C library and add the plutoprint-ruby gem to your project."
+---
+
+PlutoPrint Ruby is a native C extension. You must install the PlutoBook C library on your system before installing the gem.
+
+## Requirements
+
+- Ruby >= 3.2
+- PlutoBook C library (see step 1 below)
+
+<Steps>
+  <Step title="Install the PlutoBook C library">
+    Install PlutoBook for your platform before adding the gem.
+
+    <CodeGroup>
+
+    ```bash macOS (Homebrew)
+    brew install plutobook
+    ```
+
+    ```bash Ubuntu/Debian
+    sudo apt-get install libplutobook-dev
+    ```
+
+    </CodeGroup>
+  </Step>
+
+  <Step title="Add the gem to your project">
+    Add `plutoprint-ruby` to your `Gemfile`, or install it directly.
+
+    <CodeGroup>
+
+    ```ruby Gemfile
+    gem "plutoprint-ruby"
+    ```
+
+    ```bash Direct install
+    gem install plutoprint-ruby
+    ```
+
+    </CodeGroup>
+
+    If you added it to your `Gemfile`, run:
+
+    ```bash
+    bundle install
+    ```
+  </Step>
+
+  <Step title="Non-standard library location (optional)">
+    If PlutoBook is installed in a non-standard location, pass the path at install time:
+
+    ```bash
+    gem install plutoprint-ruby -- --with-plutobook-dir=/path/to/plutobook
+    ```
+  </Step>
+</Steps>

@@ -1,0 +1,182 @@
+---
+title: "Custom Resource Loading"
+description: "Control how PlutoPrint fetches external resources like images, fonts, and stylesheets"
+---
+
+When PlutoPrint renders a document it fetches external resources — images, stylesheets, fonts — referenced by URLs in the HTML. By default it uses the built-in `DefaultResourceFetcher`, which fetches over HTTP/HTTPS using the PlutoBook C library. You can replace this with your own fetcher to intercept, block, or serve resources from any source.
+
+## The ResourceFetcher interface
+
+A resource fetcher is any Ruby object that responds to `#fetch_url(url)`. The base class `Plutoprint::ResourceFetcher` provides a default implementation that delegates to PlutoBook's built-in HTTP client.
+
+To create a custom fetcher, subclass `Plutoprint::ResourceFetcher` and override `#fetch_url`:
+
+```ruby
+class MyResourceFetcher < Plutoprint::ResourceFetcher
+  # url is a String containing the absolute URL being requested.
+  # Return a Plutoprint::ResourceData, or nil to let PlutoBook handle the request.
+  def fetch_url(url)
+    # custom logic here
+  end
+end
+```
+
+### Return values
+
+- Return a `Plutoprint::ResourceData` object to serve the resource from your fetcher.
+- Return `nil` to fall back to the default PlutoBook HTTP fetch.
+
+## Plutoprint::ResourceData
+
+`ResourceData` carries the raw content of a fetched resource along with optional metadata:
+
+```ruby
+# Content only (MIME type and encoding inferred by PlutoBook)
+Plutoprint::ResourceData.new(content)
+
+# Content with explicit MIME type
+Plutoprint::ResourceData.new(content, "text/css")
+
+# Content with MIME type and text encoding
+Plutoprint::ResourceData.new(content, "text/html", "utf-8")
+```
+
+| Attribute | Type | Description |
+|-----------|------|-------------|
+| `content` | String | Raw bytes of the resource (frozen) |
+| `mime_type` | String | MIME type, e.g. `"image/png"`, `"text/css"` |
+| `text_encoding` | String | Text encoding, e.g. `"utf-8"` (empty string if not set) |
+
+## Attaching a fetcher to a Book
+
+Assign a fetcher instance to `book.custom_resource_fetcher=` before calling any load method:
+
+```ruby
+book = Plutoprint::Book.new(size: :a4)
+book.custom_resource_fetcher = MyResourceFetcher.new
+book.load_html(html, "", "")
+book.write_to_pdf("output.pdf")
+```
+
+To remove a custom fetcher and revert to the default behavior:
+
+```ruby
+book.custom_resource_fetcher = nil
+```
+
+## Example: serving in-memory assets
+
+Serve images and stylesheets from memory (for example, from a Rails asset pipeline or a test fixture) without needing a running HTTP server:
+
+```ruby
+class InMemoryFetcher < Plutoprint::ResourceFetcher
+  def initialize(assets)
+    # assets is a Hash mapping URL strings to content strings
+    @assets = assets
+  end
+
+  def fetch_url(url)
+    content = @assets[url]
+    return nil unless content
+
+    mime = mime_for(url)
+    Plutoprint::ResourceData.new(content, mime)
+  end
+
+  private
+
+  def mime_for(url)
+    case File.extname(url).downcase
+    when ".css"  then "text/css"
+    when ".png"  then "image/png"
+    when ".jpg",
+         ".jpeg" then "image/jpeg"
+    when ".svg"  then "image/svg+xml"
+    when ".woff" then "font/woff"
+    when ".woff2" then "font/woff2"
+    else "application/octet-stream"
+    end
+  end
+end
+
+assets = {
+  "https://assets.example.com/print.css" => File.read("app/assets/stylesheets/print.css"),
+  "https://assets.example.com/logo.png"  => File.binread("app/assets/images/logo.png")
+}
+
+book = Plutoprint::Book.new(size: :letter)
+book.custom_resource_fetcher = InMemoryFetcher.new(assets)
+book.load_html(html, "", "")
+book.write_to_pdf("output.pdf")
+```
+
+## Example: blocking external requests
+
+Prevent the renderer from making any outbound HTTP requests (useful in tests or sandboxed environments):
+
+```ruby
+class BlockingFetcher < Plutoprint::ResourceFetcher
+  def fetch_url(url)
+    # Return empty content for all external URLs
+    Plutoprint::ResourceData.new("", "text/plain")
+  end
+end
+
+book = Plutoprint::Book.new
+book.custom_resource_fetcher = BlockingFetcher.new
+book.load_url("https://example.com", "", "")
+book.write_to_pdf("output.pdf")
+```
+
+## Example: authenticated asset downloads
+
+Fetch resources that require authentication headers:
+
+```ruby
+require "net/http"
+require "uri"
+
+class AuthenticatedFetcher < Plutoprint::ResourceFetcher
+  def initialize(token)
+    @token = token
+  end
+
+  def fetch_url(url)
+    uri = URI.parse(url)
+    # Only intercept your own domain; fall back for everything else
+    return nil unless uri.host == "assets.internal.example.com"
+
+    response = Net::HTTP.start(uri.host, uri.port, use_ssl: uri.scheme == "https") do |http|
+      request = Net::HTTP::Get.new(uri)
+      request["Authorization"] = "Bearer #{@token}"
+      http.request(request)
+    end
+
+    return nil unless response.is_a?(Net::HTTPSuccess)
+
+    Plutoprint::ResourceData.new(response.body, response["Content-Type"])
+  end
+end
+
+book = Plutoprint::Book.new
+book.custom_resource_fetcher = AuthenticatedFetcher.new(ENV["ASSET_TOKEN"])
+book.load_html(html, "", "")
+book.write_to_pdf("output.pdf")
+```
+
+## The DefaultResourceFetcher
+
+<Info>
+  `Plutoprint::DefaultResourceFetcher` is a frozen singleton accessible via `Plutoprint.default_resource_fetcher`. It cannot be instantiated with `.new`. It wraps the PlutoBook C library's built-in HTTP client and supports configuring SSL certificates, redirect behavior, and timeouts.
+
+  ```ruby
+  fetcher = Plutoprint.default_resource_fetcher
+  fetcher.set_ssl_cainfo("/etc/ssl/cert.pem")
+  fetcher.set_ssl_verify_peer(true)
+  fetcher.set_http_follow_redirects(true)
+  fetcher.set_http_max_redirects(5)
+  fetcher.set_http_timeout(30)
+  ```
+
+  These settings are global and affect all books that use the default fetcher.
+</Info>

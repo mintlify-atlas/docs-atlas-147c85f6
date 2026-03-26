@@ -1,0 +1,300 @@
+---
+title: "Convenience Methods"
+description: "High-level methods for converting HTML and URLs to PDF or PNG"
+---
+
+The convenience methods on the `Plutoprint` module are the fastest way to convert HTML or a remote URL into a PDF or PNG. Each method creates a `Book` internally, loads the content, and writes the output — all in one call.
+
+`output` can be a **file path** (String) or any **IO-like object** (StringIO, File, etc.). When an IO object is passed, PlutoPrint detects the `#write` method and streams the result directly to it.
+
+---
+
+## `Plutoprint.html_to_pdf`
+
+Converts an HTML string to a PDF.
+
+```ruby
+Plutoprint.html_to_pdf(html, output, size:, margins:, media:, user_style:, user_script:, **metadata)
+```
+
+### Parameters
+
+<ParamField path="html" type="String" required>
+  The HTML content to convert.
+</ParamField>
+
+<ParamField path="output" type="String | IO" required>
+  Destination for the PDF output. Pass a file path string to write to disk, or any IO-like object (e.g. `StringIO`, `File`) to stream the bytes.
+</ParamField>
+
+<ParamField path="size" type="Symbol" default=":a4">
+  Page size. One of: `:none`, `:a3`, `:a4`, `:a5`, `:b4`, `:b5`, `:letter`, `:legal`, `:ledger`.
+</ParamField>
+
+<ParamField path="margins" type="Symbol | Hash" default=":normal">
+  Page margins. Preset symbols: `:none`, `:narrow`, `:normal`, `:moderate`, `:wide`. Or a hash with keys `:top`, `:right`, `:bottom`, `:left` and unit string values (e.g. `"0.75in"`, `"19mm"`, `"54pt"`).
+</ParamField>
+
+<ParamField path="media" type="Symbol" default=":print">
+  CSS media type used during rendering. Either `:print` or `:screen`.
+</ParamField>
+
+<ParamField path="user_style" type="String" default="nil">
+  CSS injected into the document before rendering.
+</ParamField>
+
+<ParamField path="user_script" type="String" default="nil">
+  JavaScript passed to PlutoBook before rendering.
+</ParamField>
+
+<ParamField path="**metadata" type="keyword arguments">
+  PDF metadata fields. Accepted keys: `:title`, `:author`, `:subject`, `:keywords`, `:creator`, `:creation_date`, `:modification_date`.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```ruby Write to file
+Plutoprint.html_to_pdf("<h1>Hello World</h1>", "output.pdf")
+```
+
+```ruby Write to stream
+require "stringio"
+
+io = StringIO.new
+Plutoprint.html_to_pdf("<h1>Hello</h1>", io)
+pdf_bytes = io.string
+```
+
+```ruby With options and metadata
+Plutoprint.html_to_pdf(
+  "<h1>Annual Report</h1>",
+  "report.pdf",
+  size: :letter,
+  margins: :wide,
+  media: :print,
+  user_style: "body { font-family: serif; }",
+  title: "Annual Report",
+  author: "Jane Doe",
+  subject: "Finance",
+  keywords: "report, finance, annual"
+)
+```
+
+```ruby Custom margins hash
+Plutoprint.html_to_pdf(
+  "<h1>Invoice</h1>",
+  "invoice.pdf",
+  margins: { top: "0.75in", right: "0.5in", bottom: "0.75in", left: "0.5in" }
+)
+```
+</CodeGroup>
+
+---
+
+## `Plutoprint.html_to_png`
+
+Converts an HTML string to a PNG image.
+
+```ruby
+Plutoprint.html_to_png(html, output, size:, margins:, media:, width:, height:, user_style:, user_script:)
+```
+
+### Parameters
+
+<ParamField path="html" type="String" required>
+  The HTML content to convert.
+</ParamField>
+
+<ParamField path="output" type="String | IO" required>
+  Destination for the PNG output. Pass a file path string to write to disk, or any IO-like object to stream the bytes.
+</ParamField>
+
+<ParamField path="size" type="Symbol" default=":a4">
+  Page size. One of: `:none`, `:a3`, `:a4`, `:a5`, `:b4`, `:b5`, `:letter`, `:legal`, `:ledger`.
+</ParamField>
+
+<ParamField path="margins" type="Symbol | Hash" default=":normal">
+  Page margins. Preset symbols: `:none`, `:narrow`, `:normal`, `:moderate`, `:wide`. Or a hash with unit string values.
+</ParamField>
+
+<ParamField path="media" type="Symbol" default=":print">
+  CSS media type: `:print` or `:screen`.
+</ParamField>
+
+<ParamField path="width" type="Integer" default="-1">
+  Output image width in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+<ParamField path="height" type="Integer" default="-1">
+  Output image height in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+<ParamField path="user_style" type="String" default="nil">
+  CSS injected into the document before rendering.
+</ParamField>
+
+<ParamField path="user_script" type="String" default="nil">
+  JavaScript passed to PlutoBook before rendering.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```ruby Write to file
+Plutoprint.html_to_png("<h1>Hello World</h1>", "output.png")
+```
+
+```ruby Fixed dimensions
+Plutoprint.html_to_png(
+  "<h1>Preview</h1>",
+  "preview.png",
+  width: 800,
+  height: 600
+)
+```
+
+```ruby Write to stream
+require "stringio"
+
+io = StringIO.new
+Plutoprint.html_to_png("<h1>Hello</h1>", io, width: 1200, height: -1)
+png_bytes = io.string
+```
+</CodeGroup>
+
+---
+
+## `Plutoprint.url_to_pdf`
+
+Fetches a URL and converts the response to a PDF.
+
+```ruby
+Plutoprint.url_to_pdf(url, output, size:, margins:, media:, user_style:, user_script:, **metadata)
+```
+
+### Parameters
+
+<ParamField path="url" type="String" required>
+  The URL to fetch and convert. Must be an `http://` or `https://` URL.
+</ParamField>
+
+<ParamField path="output" type="String | IO" required>
+  Destination for the PDF output. Pass a file path string to write to disk, or any IO-like object to stream the bytes.
+</ParamField>
+
+<ParamField path="size" type="Symbol" default=":a4">
+  Page size. One of: `:none`, `:a3`, `:a4`, `:a5`, `:b4`, `:b5`, `:letter`, `:legal`, `:ledger`.
+</ParamField>
+
+<ParamField path="margins" type="Symbol | Hash" default=":normal">
+  Page margins. Preset symbols: `:none`, `:narrow`, `:normal`, `:moderate`, `:wide`. Or a hash with unit string values.
+</ParamField>
+
+<ParamField path="media" type="Symbol" default=":print">
+  CSS media type: `:print` or `:screen`.
+</ParamField>
+
+<ParamField path="user_style" type="String" default="nil">
+  CSS injected into the document before rendering.
+</ParamField>
+
+<ParamField path="user_script" type="String" default="nil">
+  JavaScript passed to PlutoBook before rendering.
+</ParamField>
+
+<ParamField path="**metadata" type="keyword arguments">
+  PDF metadata fields. Accepted keys: `:title`, `:author`, `:subject`, `:keywords`, `:creator`, `:creation_date`, `:modification_date`.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```ruby Write to file
+Plutoprint.url_to_pdf("https://example.com", "output.pdf")
+```
+
+```ruby With metadata
+Plutoprint.url_to_pdf(
+  "https://example.com/report",
+  "report.pdf",
+  size: :a4,
+  margins: :normal,
+  title: "Example Report",
+  author: "Acme Corp"
+)
+```
+
+```ruby Stream to StringIO
+require "stringio"
+
+io = StringIO.new
+Plutoprint.url_to_pdf("https://example.com", io)
+pdf_bytes = io.string
+```
+</CodeGroup>
+
+---
+
+## `Plutoprint.url_to_png`
+
+Fetches a URL and converts the response to a PNG image.
+
+```ruby
+Plutoprint.url_to_png(url, output, size:, margins:, media:, width:, height:, user_style:, user_script:)
+```
+
+### Parameters
+
+<ParamField path="url" type="String" required>
+  The URL to fetch and convert. Must be an `http://` or `https://` URL.
+</ParamField>
+
+<ParamField path="output" type="String | IO" required>
+  Destination for the PNG output. Pass a file path string to write to disk, or any IO-like object to stream the bytes.
+</ParamField>
+
+<ParamField path="size" type="Symbol" default=":a4">
+  Page size. One of: `:none`, `:a3`, `:a4`, `:a5`, `:b4`, `:b5`, `:letter`, `:legal`, `:ledger`.
+</ParamField>
+
+<ParamField path="margins" type="Symbol | Hash" default=":normal">
+  Page margins. Preset symbols: `:none`, `:narrow`, `:normal`, `:moderate`, `:wide`. Or a hash with unit string values.
+</ParamField>
+
+<ParamField path="media" type="Symbol" default=":print">
+  CSS media type: `:print` or `:screen`.
+</ParamField>
+
+<ParamField path="width" type="Integer" default="-1">
+  Output image width in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+<ParamField path="height" type="Integer" default="-1">
+  Output image height in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+<ParamField path="user_style" type="String" default="nil">
+  CSS injected into the document before rendering.
+</ParamField>
+
+<ParamField path="user_script" type="String" default="nil">
+  JavaScript passed to PlutoBook before rendering.
+</ParamField>
+
+### Examples
+
+<CodeGroup>
+```ruby Write to file
+Plutoprint.url_to_png("https://example.com", "screenshot.png")
+```
+
+```ruby Fixed dimensions
+Plutoprint.url_to_png(
+  "https://example.com",
+  "screenshot.png",
+  width: 1280,
+  height: 800
+)
+```
+</CodeGroup>

@@ -1,0 +1,141 @@
+---
+title: "CLI Reference"
+description: "Command-line tool for converting HTML, XML, and SVG to PDF or PNG"
+---
+
+PlutoPrint ships with a `plutoprint` executable for converting files from the command line. The default command is `convert`.
+
+## convert
+
+```bash
+plutoprint convert INPUT OUTPUT [options]
+```
+
+Converts an HTML, XML, or SVG file (or URL) to PDF or PNG output.
+
+- **INPUT** — a local file path or a URL beginning with `http://` or `https://`
+- **OUTPUT** — destination file path; output format is determined by the extension (`.pdf` or `.png`)
+
+### Flags
+
+#### Page layout
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--size` | string | `a4` | Page size preset: `a3`, `a4`, `a5`, `b4`, `b5`, `letter`, `legal`, `ledger` |
+| `--margins` | string | `normal` | Margin preset: `none`, `normal`, `narrow`, `moderate`, `wide` |
+| `--media` | string | `print` | CSS media type: `print` or `screen` |
+| `--page-width` | string | — | Custom page width, e.g. `210mm`, `8.5in` |
+| `--page-height` | string | — | Custom page height, e.g. `297mm`, `11in` |
+
+When `--page-width` or `--page-height` is provided, `--size` is ignored and the custom dimensions are used instead. Any unspecified dimension falls back to A4.
+
+#### Individual margin overrides
+
+| Flag | Type | Description |
+|------|------|-------------|
+| `--margin-top` | string | Top margin, e.g. `1in`, `25mm` |
+| `--margin-right` | string | Right margin |
+| `--margin-bottom` | string | Bottom margin |
+| `--margin-left` | string | Left margin |
+
+Individual margin flags override only the specified sides; unspecified sides fall back to the `--margins` preset.
+
+#### PNG output dimensions
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--width` | numeric | `-1` | Output image width in pixels (`-1` = auto) |
+| `--height` | numeric | `-1` | Output image height in pixels (`-1` = auto) |
+
+These flags have no effect when writing PDF output.
+
+#### PDF metadata
+
+| Flag | Type | Description |
+|------|------|-------------|
+| `--title` | string | Document title |
+| `--author` | string | Document author |
+| `--subject` | string | Document subject |
+| `--keywords` | string | Comma-separated keywords |
+| `--creator` | string | Creator application name |
+
+#### Custom styles and scripts
+
+| Flag | Type | Description |
+|------|------|-------------|
+| `--user-style` | string | CSS string **or** path to a `.css` file injected before rendering |
+| `--user-script` | string | JavaScript string **or** path to a `.js` file passed to PlutoBook |
+
+When the value of `--user-style` or `--user-script` matches an existing file path on disk, the file contents are read and used. Otherwise the value is treated as an inline string.
+
+## version
+
+```bash
+plutoprint version
+```
+
+Prints the `plutoprint-ruby` gem version and the bundled PlutoBook library version.
+
+```
+plutoprint-ruby 0.1.0 (plutobook <plutobook-version>)
+```
+
+## info
+
+```bash
+plutoprint info
+```
+
+Prints detailed build information, including the gem version, PlutoBook version, and PlutoBook compile-time build flags.
+
+## Examples
+
+<CodeGroup>
+
+```bash HTML file to PDF
+plutoprint convert input.html output.pdf
+```
+
+```bash With size and margins preset
+plutoprint convert input.html output.pdf --size letter --margins wide
+```
+
+```bash Custom individual margins
+plutoprint convert input.html output.pdf --margin-top 0.75in --margin-right 0.5in
+```
+
+```bash Custom page dimensions
+plutoprint convert input.html output.pdf --page-width 8.5in --page-height 11in
+```
+
+```bash To PNG with explicit dimensions
+plutoprint convert input.html output.png --width 800 --height 600
+```
+
+```bash With inline custom CSS
+plutoprint convert input.html output.pdf --user-style "body { color: navy; font-family: serif; }"
+```
+
+```bash With a CSS file
+plutoprint convert input.html output.pdf --user-style print.css
+```
+
+```bash With PDF metadata
+plutoprint convert input.html output.pdf --title "Annual Report" --author "Jane Doe"
+```
+
+```bash From a URL
+plutoprint convert https://example.com output.pdf
+```
+
+```bash Screen media type from URL
+plutoprint convert https://example.com output.pdf --media screen
+```
+
+```bash Version and build info
+plutoprint version
+plutoprint info
+```
+
+</CodeGroup>

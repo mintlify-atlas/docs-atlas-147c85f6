@@ -1,0 +1,115 @@
+{
+  "projectType": "sdk-library",
+  "projectName": "PlutoPrint Ruby",
+  "projectDescription": "Ruby bindings for the PlutoBook rendering engine that convert HTML, XML, and SVG to PDF or PNG without a browser — with Rack middleware and Rails integration included.",
+  "theme": "luma",
+  "primaryColor": "#848c8e",
+  "lightColor": "#11161e",
+  "darkColor": "#cfd0d2",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "installation",
+              "quickstart"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/overview",
+              "configuration/options-reference"
+            ]
+          },
+          {
+            "group": "Integrations",
+            "pages": [
+              "integrations/rack-middleware",
+              "integrations/rails"
+            ]
+          },
+          {
+            "group": "CLI",
+            "pages": [
+              "cli/overview"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/migrating-from-grover",
+              "guides/streaming-output",
+              "guides/custom-resources"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Core API",
+            "pages": [
+              "api/convenience-methods",
+              "api/book",
+              "api/canvas"
+            ]
+          },
+          {
+            "group": "Types & Options",
+            "pages": [
+              "api/page-sizes",
+              "api/page-margins",
+              "api/pdf-metadata"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "api/resource-fetcher",
+              "api/html-preprocessor"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Native C extension — no headless Chrome, no Node.js, no subprocess overhead",
+    "HTML, XML, SVG, and image conversion to PDF and PNG",
+    "Rack middleware for transparent .pdf/.png URL interception",
+    "Rails Railtie for zero-config middleware registration",
+    "Three-tier configuration: gem defaults, initializer, per-request overrides",
+    "CLI tool for command-line conversions",
+    "PDF metadata support (title, author, subject, keywords, creator, dates)",
+    "Custom resource fetcher for controlling asset loading"
+  ],
+  "publicApiSurface": [
+    "Plutoprint.html_to_pdf(html, output, **opts)",
+    "Plutoprint.html_to_png(html, output, **opts)",
+    "Plutoprint.url_to_pdf(url, output, **opts)",
+    "Plutoprint.url_to_png(url, output, **opts)",
+    "Plutoprint.configure { |config| }",
+    "Plutoprint.set_options(request, **options)",
+    "Plutoprint::Book.new(size:, margins:, media:)",
+    "Plutoprint::Book#load_html(html, user_style, user_script, base_url)",
+    "Plutoprint::Book#load_url(url, user_style, user_script)",
+    "Plutoprint::Book#write_to_pdf(path)",
+    "Plutoprint::Book#write_to_pdf_stream(io)",
+    "Plutoprint::Book#write_to_png(path, width, height)",
+    "Plutoprint::Book#write_to_png_stream(io, width, height)",
+    "Plutoprint::Book#set_metadata(key, value)",
+    "Plutoprint::Book#page_count",
+    "Plutoprint::Rack::Middleware",
+    "Plutoprint::Rails::Railtie",
+    "Plutoprint::ResourceFetcher",
+    "plutoprint convert INPUT OUTPUT [options]",
+    "plutoprint version",
+    "plutoprint info"
+  ]
+}

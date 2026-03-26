@@ -1,0 +1,274 @@
+---
+title: "Canvas Classes"
+description: "Canvas objects for advanced rendering control"
+---
+
+<Note>
+  Most users should use `Book` or the convenience methods. Canvas classes are for advanced use cases requiring direct rendering control — compositing pages, accessing raw pixel data, or integrating at the surface level.
+</Note>
+
+PlutoPrint exposes three canvas classes that map closely to the underlying PlutoBook C library's surface types. `PDFCanvas` and `ImageCanvas` both inherit from `Canvas`.
+
+---
+
+## `Plutoprint::Canvas`
+
+The base canvas class. All methods are defined in the C extension. You do not instantiate `Canvas` directly — use `PDFCanvas` or `ImageCanvas` depending on the output format.
+
+### Transformation methods
+
+All transformation methods return `self`, so they can be chained.
+
+| Method | Description |
+|--------|-------------|
+| `translate(x, y)` | Translate the canvas origin by `(x, y)` |
+| `scale(sx, sy)` | Scale the canvas by `(sx, sy)` |
+| `rotate(angle)` | Rotate the canvas by `angle` radians |
+| `transform(a, b, c, d, e, f)` | Apply an affine transformation matrix |
+| `set_matrix(a, b, c, d, e, f)` | Replace the current transformation matrix |
+| `reset_matrix` | Reset the transformation matrix to identity |
+| `clip_rect(x, y, width, height)` | Set a rectangular clip region |
+| `clear_surface(r, g, b)` | Fill the entire surface with an RGB color (floats 0.0–1.0) |
+| `save_state` | Push the current graphics state onto the state stack |
+| `restore_state` | Pop the most recent saved graphics state |
+| `flush` | Flush pending operations to the surface |
+| `finish` | Release the surface. Further operations will raise `Plutoprint::Error`. |
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(400, 400)
+
+canvas
+  .clear_surface(1.0, 1.0, 1.0)  # white background
+  .translate(10, 10)
+  .scale(2.0, 2.0)
+
+canvas.finish
+```
+
+---
+
+## `Plutoprint::PDFCanvas`
+
+A canvas backed by a PDF surface. Use `PDFCanvas` when you want to write pages onto a PDF surface that you control, rather than letting `Book` manage the surface for you.
+
+### Class methods
+
+#### `PDFCanvas.open(path, size)`
+
+Opens a PDF canvas backed by a file path, yields it to a block, and ensures `finish` is called when the block exits — even if an exception is raised.
+
+```ruby
+Plutoprint::PDFCanvas.open("output.pdf", :a4) do |canvas|
+  canvas.show_page
+end
+```
+
+<ParamField path="path" type="String" required>
+  File path where the PDF will be written.
+</ParamField>
+
+<ParamField path="size" type="Symbol | Plutoprint::PageSize" required>
+  Page size. Pass a preset symbol (`:a4`, `:letter`, etc.) or a `PageSize` object.
+</ParamField>
+
+#### `PDFCanvas.open_stream(io, size)`
+
+Opens a PDF canvas backed by an IO stream, yields it to a block, and ensures `finish` is called on exit.
+
+```ruby
+io = StringIO.new
+Plutoprint::PDFCanvas.open_stream(io, :letter) do |canvas|
+  canvas.show_page
+end
+pdf_bytes = io.string
+```
+
+<ParamField path="io" type="IO" required>
+  Any IO-like object that responds to `#write`. PDF bytes are streamed to this object.
+</ParamField>
+
+<ParamField path="size" type="Symbol | Plutoprint::PageSize" required>
+  Page size. Pass a preset symbol or a `PageSize` object.
+</ParamField>
+
+#### `PDFCanvas.new(path, size)`
+
+Creates a PDF canvas directly. You must call `finish` manually.
+
+```ruby
+canvas = Plutoprint::PDFCanvas.new("output.pdf", Plutoprint::PAGE_SIZE_A4)
+canvas.show_page
+canvas.finish
+```
+
+#### `PDFCanvas.create_for_stream(io, size)`
+
+Creates a PDF canvas that writes to an IO object directly. You must call `finish` manually.
+
+```ruby
+io = StringIO.new
+canvas = Plutoprint::PDFCanvas.create_for_stream(io, Plutoprint::PAGE_SIZE_A4)
+canvas.show_page
+canvas.finish
+```
+
+### Instance methods
+
+#### `show_page`
+
+Finalizes the current page and starts a new one. Each call to `show_page` adds a page to the PDF.
+
+```ruby
+Plutoprint::PDFCanvas.open("multipage.pdf", :a4) do |canvas|
+  # Page 1
+  canvas.show_page
+
+  # Page 2
+  canvas.show_page
+end
+```
+
+#### `set_metadata(key, value)`
+
+Sets a PDF metadata field. `key` is a `PDF_METADATA_*` integer constant.
+
+```ruby
+canvas = Plutoprint::PDFCanvas.new("output.pdf", Plutoprint::PAGE_SIZE_A4)
+canvas.set_metadata(Plutoprint::PDF_METADATA_TITLE, "My Document")
+canvas.show_page
+canvas.finish
+```
+
+#### `set_size(size)`
+
+Changes the page size for subsequent pages.
+
+```ruby
+Plutoprint::PDFCanvas.open("output.pdf", :a4) do |canvas|
+  canvas.show_page  # A4 page
+
+  canvas.set_size(Plutoprint::PAGE_SIZE_LETTER)
+  canvas.show_page  # Letter page
+end
+```
+
+---
+
+## `Plutoprint::ImageCanvas`
+
+A canvas backed by an in-memory raster image surface. Use `ImageCanvas` when you need to render to a pixel buffer — for example, to read raw image data or write a PNG.
+
+### Class methods
+
+#### `ImageCanvas.open(width, height, format:)`
+
+Creates an image canvas, yields it to a block, and ensures `finish` is called on exit.
+
+```ruby
+Plutoprint::ImageCanvas.open(1280, 960) do |canvas|
+  # render into canvas
+  canvas.write_to_png("output.png")
+end
+```
+
+<ParamField path="width" type="Integer" required>
+  Width of the image surface in pixels.
+</ParamField>
+
+<ParamField path="height" type="Integer" required>
+  Height of the image surface in pixels.
+</ParamField>
+
+<ParamField path="format" type="Symbol" default=":argb32">
+  Pixel format for the image surface. One of:
+  - `:argb32` — 32-bit ARGB with premultiplied alpha (default)
+  - `:rgb24` — 32-bit RGB, no alpha channel
+  - `:a8` — 8-bit alpha channel only
+  - `:a1` — 1-bit alpha channel only
+</ParamField>
+
+#### `ImageCanvas.new(width, height, format)`
+
+Creates an image canvas directly. You must call `finish` manually.
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(800, 600, Plutoprint::IMAGE_FORMAT_ARGB32)
+# ... use canvas ...
+canvas.finish
+```
+
+### Instance methods
+
+#### `width` / `height`
+
+Returns the canvas dimensions in pixels.
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(800, 600)
+canvas.width   # => 800
+canvas.height  # => 600
+canvas.finish
+```
+
+#### `format`
+
+Returns the image format constant (e.g. `Plutoprint::IMAGE_FORMAT_ARGB32`).
+
+#### `stride`
+
+Returns the number of bytes per row in the image buffer (may include padding).
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(100, 100)
+canvas.stride  # > 0
+canvas.finish
+```
+
+#### `data`
+
+Returns the raw pixel data as a frozen `String`. The byte size equals `height * stride`.
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(10, 10)
+raw = canvas.data
+raw.bytesize  # => canvas.height * canvas.stride
+canvas.finish
+```
+
+#### `write_to_png(path)`
+
+Encodes the canvas contents as PNG and writes to a file.
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(800, 600)
+canvas.clear_surface(0.9, 0.9, 0.9)
+canvas.write_to_png("output.png")
+canvas.finish
+```
+
+#### `write_to_png_stream(io)`
+
+Encodes the canvas contents as PNG and writes to an IO object.
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(200, 200)
+io = StringIO.new
+canvas.write_to_png_stream(io)
+png_bytes = io.string
+canvas.finish
+```
+
+---
+
+## Canvas vs. Book
+
+| | Canvas | Book |
+|---|---|---|
+| Surface management | Manual (`finish` via block or explicit call) | Automatic |
+| Load HTML / URL | No | Yes (`load_html`, `load_url`) |
+| Write PDF / PNG | `PDFCanvas`, or `write_to_png` on `ImageCanvas` | `write_to_pdf`, `write_to_png`, etc. |
+| PDF metadata | `PDFCanvas#set_metadata` (integer constants) | `Book#set_metadata` (symbol keys) |
+| Raw pixel access | `ImageCanvas#data` | No |
+| Typical use | Direct surface control, compositing | Document rendering |
+
+For most rendering tasks — converting HTML to PDF or PNG — the [`Book`](/api/book) API or the [convenience methods](/api/convenience-methods) are the right choice. Use canvas classes when you need to manage rendering surfaces directly, access raw pixel data, or integrate with the PlutoBook C library at a lower level.

@@ -1,0 +1,100 @@
+---
+title: "Streaming Output"
+description: "Write PDF and PNG output to IO streams instead of files"
+---
+
+All PlutoPrint conversion methods accept either a file path string or any IO-like object as the `output` argument. Anything that responds to `#write` — `StringIO`, `File`, a custom IO wrapper, a Rack response body — works out of the box.
+
+## StringIO
+
+Use `StringIO` to capture output in memory without creating a file on disk.
+
+<CodeGroup>
+
+```ruby PDF to StringIO
+require "plutoprint"
+require "stringio"
+
+io = StringIO.new
+Plutoprint.html_to_pdf("<h1>Hello</h1>", io)
+pdf_bytes = io.string
+```
+
+```ruby PNG to StringIO
+require "plutoprint"
+require "stringio"
+
+io = StringIO.new
+Plutoprint.html_to_png("<h1>Hello</h1>", io, width: 800, height: 600)
+png_bytes = io.string
+```
+
+</CodeGroup>
+
+<Tip>
+  `StringIO` is zero-copy — no temporary file is created on disk. The bytes accumulate directly in memory and are accessible via `io.string`.
+</Tip>
+
+## Writing directly to a File
+
+You can pass an open `File` object instead of a path string:
+
+```ruby
+require "plutoprint"
+
+File.open("output.pdf", "wb") do |file|
+  Plutoprint.html_to_pdf("<h1>Hello</h1>", file)
+end
+```
+
+## Rails controller
+
+Use `StringIO` with `send_data` to deliver a PDF directly as an HTTP response without writing a temp file:
+
+```ruby
+class ReportsController < ApplicationController
+  def show
+    io = StringIO.new
+    Plutoprint.html_to_pdf(render_to_string, io)
+    send_data io.string, type: "application/pdf", filename: "report.pdf"
+  end
+end
+```
+
+For PNG responses, the pattern is identical:
+
+```ruby
+class ChartsController < ApplicationController
+  def thumbnail
+    io = StringIO.new
+    Plutoprint.html_to_png(render_to_string, io, width: 1200, height: 630)
+    send_data io.string, type: "image/png", filename: "chart.png"
+  end
+end
+```
+
+## Using Book directly
+
+When you need fine-grained control — setting metadata, loading via URL, or rendering page ranges — use the `Book` class and call `write_to_pdf_stream` or `write_to_png_stream` directly:
+
+```ruby
+require "plutoprint"
+require "stringio"
+
+book = Plutoprint::Book.new(size: :letter, margins: :normal, media: :print)
+book.load_html("<h1>Report</h1>", "", "")
+book.set_metadata(:title, "My Report")
+book.set_metadata(:author, "Jane Doe")
+
+# Write PDF to a stream
+pdf_io = StringIO.new
+book.write_to_pdf_stream(pdf_io)
+pdf_bytes = pdf_io.string
+
+# Write PNG to a stream
+png_io = StringIO.new
+book.write_to_png_stream(png_io, 800, -1)  # width=800, height=auto
+png_bytes = png_io.string
+```
+
+`write_to_pdf_stream` and `write_to_png_stream` accept any object that responds to `#write`, matching the same interface as the convenience methods.

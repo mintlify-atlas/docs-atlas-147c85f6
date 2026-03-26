@@ -1,0 +1,125 @@
+---
+title: "Rails integration"
+description: "Zero-config Rails integration via Railtie"
+---
+
+PlutoPrint ships a Railtie that registers `Plutoprint::Rack::Middleware` automatically when the gem is loaded. You do not need to add anything to `config/application.rb` or call `config.middleware.use` manually.
+
+<Steps>
+
+<Step title="Add the gem to your Gemfile">
+
+```ruby
+gem "plutoprint-ruby"
+```
+
+Then run:
+
+```bash
+bundle install
+```
+
+</Step>
+
+<Step title="Create an initializer">
+
+Create `config/initializers/plutoprint.rb` and configure PlutoPrint to match your app's needs:
+
+```ruby
+Plutoprint.configure do |config|
+  # Enable PDF middleware (default: true)
+  config.use_pdf_middleware = true
+
+  # Enable PNG middleware (default: false)
+  # config.use_png_middleware = true
+
+  # Override the base URL used for resolving relative assets.
+  # Defaults to the request's scheme + host.
+  # config.root_url = "https://example.com/"
+
+  # Skip PDF conversion for specific paths.
+  # Accepts a String, Regexp, or Proc.
+  # config.ignore_path = "/admin"
+  # config.ignore_path = /\/api\//
+  # config.ignore_path = ->(path) { path.start_with?("/webhooks") }
+
+  # Skip PDF conversion based on the full Rack::Request.
+  # config.ignore_request = ->(request) { request.params["skip_pdf"] }
+
+  # Default rendering options applied to every PDF request.
+  config.options = {
+    size: :letter,
+    margins: {
+      top: "0.75in",
+      right: "0.75in",
+      bottom: "0.75in",
+      left: "0.75in"
+    },
+    media: :screen,
+    user_style: "html { zoom: 0.8; }"
+  }
+end
+```
+
+</Step>
+
+<Step title="Railtie registers the middleware">
+
+No further setup is required. The Railtie runs the following during boot:
+
+```ruby
+app.middleware.use Plutoprint::Rack::Middleware
+```
+
+Any request ending in `.pdf` is now intercepted and converted automatically.
+
+<Note>
+  Do not call `config.middleware.use Plutoprint::Rack::Middleware` yourself — the Railtie handles this. Adding it manually would mount the middleware twice.
+</Note>
+
+</Step>
+
+</Steps>
+
+## Detecting PDF mode in a controller
+
+The middleware sets `request.env["plutoprint.middleware"]` to `true` while processing a conversion request. Use this in your controllers to branch rendering logic:
+
+```ruby
+class ReportsController < ApplicationController
+  def show
+    @pdf = request.env["plutoprint.middleware"]
+    render layout: "print" if @pdf
+  end
+end
+```
+
+<Tip>
+  A dedicated `print` layout lets you strip navigation, sidebars, and other screen-only UI from your PDFs without duplicating view templates. Create `app/views/layouts/print.html.erb` and keep it focused on typographic structure.
+</Tip>
+
+## Per-controller options
+
+Override PDF options for specific actions without touching the global configuration. Use `Plutoprint.set_options` inside a `before_action`:
+
+```ruby
+class ReportsController < ApplicationController
+  before_action :set_landscape_pdf, only: [:wide_report]
+
+  def wide_report
+    @report = Report.find(params[:id])
+  end
+
+  private
+
+  def set_landscape_pdf
+    Plutoprint.set_options(request, size: :a4, margins: { top: "0.5in" })
+  end
+end
+```
+
+Options set this way are stored in `request.env["plutoprint.options"]` and merge with global options, with per-request values taking precedence. Deep merge is used for nested hashes like `margins`, so specifying one side preserves the others.
+
+## Thread safety
+
+Per-request options are stored in the Rack env (`request.env`), which is created fresh for every request and is not shared between threads. This makes per-request overrides safe to use in multi-threaded servers such as Puma without any additional locking.

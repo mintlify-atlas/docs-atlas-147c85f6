@@ -1,0 +1,40 @@
+---
+title: "Introduction"
+description: "Ruby bindings for the PlutoBook C rendering engine. Convert HTML, XML, SVG, and images into high-quality PDFs and PNGs — without a browser."
+---
+
+PlutoPrint Ruby is a native C extension that wraps the [PlutoBook](https://github.com/niclaslindstedt/plutobook) rendering engine. It converts HTML, XML, SVG, and images into high-quality PDFs and PNG images directly from Ruby — no headless Chrome, no Node.js, no subprocess overhead.
+
+<Note>
+  PlutoPrint Ruby (`plutoprint-ruby`) is maintained by Ajaya Agrawalla / ClearStack Inc and is not affiliated with or endorsed by the PlutoBook project.
+</Note>
+
+## Key capabilities
+
+- **HTML/XML/SVG to PDF or PNG** — render any HTML string or remote URL to a file or IO stream
+- **No browser required** — a native C extension with instant startup and low memory usage
+- **Rack middleware** — intercept `.pdf` (and optionally `.png`) URL requests automatically in any Rack app
+- **Rails integration** — a Railtie auto-registers the middleware; no manual setup needed
+- **Per-request options** — override page size, margins, media type, and styles per action without touching global config
+- **CLI tool** — convert HTML files and URLs from the command line via the `plutoprint` executable
+
+## Prerequisites
+
+PlutoPrint Ruby requires the **PlutoBook C library** to be installed on your system before the gem can be compiled. See the installation guide for platform-specific instructions.
+
+## Get started
+
+<CardGroup cols={2}>
+  <Card title="Installation" icon="download" href="/installation">
+    Install the PlutoBook C library and add the gem to your project.
+  </Card>
+  <Card title="Quick start" icon="rocket" href="/quickstart">
+    Convert HTML to PDF or PNG in a few lines of Ruby.
+  </Card>
+  <Card title="Rails integration" icon="train-track" href="/integrations/rails">
+    Auto-register the middleware and configure PDF rendering in Rails.
+  </Card>
+  <Card title="Convenience methods" icon="code" href="/api/convenience-methods">
+    Full reference for `html_to_pdf`, `html_to_png`, `url_to_pdf`, and `url_to_png`.
+  </Card>
+</CardGroup>

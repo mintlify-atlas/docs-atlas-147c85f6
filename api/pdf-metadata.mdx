@@ -1,0 +1,99 @@
+---
+title: "PDF Metadata"
+description: "Set document metadata fields on generated PDFs"
+---
+
+PDF metadata fields appear in document properties viewers and are indexed by search tools. PlutoPrint exposes all standard PDF metadata keys through `Book#set_metadata` and as keyword arguments on the convenience methods.
+
+<Note>
+Metadata is PDF-only. It is not applicable to PNG output.
+</Note>
+
+## Available metadata keys
+
+All keys are symbols. They map internally to the PDF metadata integer constants defined by the PlutoBook C library.
+
+| Key | Description |
+|-----|-------------|
+| `:title` | Document title |
+| `:author` | Author name |
+| `:subject` | Subject or description |
+| `:keywords` | Comma-separated keyword list |
+| `:creator` | Name of the creating application |
+| `:creation_date` | Creation timestamp (ISO 8601 string) |
+| `:modification_date` | Last-modified timestamp (ISO 8601 string) |
+
+## Setting metadata via Book
+
+Use `Book#set_metadata` when working with the `Book` API directly.
+
+```ruby
+require "time"
+
+book = Plutoprint::Book.new(size: :letter, margins: :normal, media: :print)
+book.load_html(html, "", "", base_url)
+
+book.set_metadata(:title,             "Annual Report 2025")
+book.set_metadata(:author,            "Jane Doe")
+book.set_metadata(:subject,           "Financial results for fiscal year 2025")
+book.set_metadata(:keywords,          "finance, annual report, 2025")
+book.set_metadata(:creator,           "ReportBuilder v3.1")
+book.set_metadata(:creation_date,     Time.now.iso8601)
+book.set_metadata(:modification_date, Time.now.iso8601)
+
+book.write_to_pdf("report.pdf")
+```
+
+## Reading metadata
+
+Use `Book#metadata` to retrieve a value that was previously set.
+
+```ruby
+book.set_metadata(:title, "Annual Report 2025")
+
+book.metadata(:title)  # => "Annual Report 2025"
+```
+
+## Setting metadata via convenience methods
+
+The `html_to_pdf` and `url_to_pdf` convenience methods accept metadata keys directly as keyword arguments via `**metadata`.
+
+```ruby
+Plutoprint.html_to_pdf(
+  html,
+  "report.pdf",
+  size:    :letter,
+  margins: :normal,
+  title:   "Annual Report 2025",
+  author:  "Jane Doe"
+)
+```
+
+```ruby
+Plutoprint.url_to_pdf(
+  "https://example.com/report",
+  "report.pdf",
+  title:             "Annual Report 2025",
+  author:            "Jane Doe",
+  keywords:          "finance, annual report",
+  creation_date:     Time.now.iso8601,
+  modification_date: Time.now.iso8601
+)
+```
+
+<Note>
+Metadata keyword arguments are only forwarded by `html_to_pdf` and `url_to_pdf`. The PNG variants (`html_to_png`, `url_to_png`) do not support metadata.
+</Note>
+
+## Using ISO 8601 timestamps
+
+Date fields expect strings formatted to ISO 8601. Use Ruby's `Time#iso8601` (requires `require "time"`) to produce a conformant value.
+
+```ruby
+require "time"
+
+now = Time.now.iso8601  # => "2025-03-26T14:30:00+00:00"
+
+book.set_metadata(:creation_date,     now)
+book.set_metadata(:modification_date, now)
+```

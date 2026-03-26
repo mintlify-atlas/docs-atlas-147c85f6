@@ -1,0 +1,107 @@
+---
+title: "Page Sizes"
+description: "Page size presets and custom sizes for PDF output"
+---
+
+Page size controls the physical dimensions of the generated PDF. You can specify a size using a preset symbol, a `PageSize` object with explicit point values, or convert unit strings to points with `Plutoprint.parse_length`.
+
+## Preset symbols
+
+Pass a symbol to the `size:` option in any convenience method, `Book.new`, or `Plutoprint.configure`.
+
+```ruby
+Plutoprint.html_to_pdf(html, "output.pdf", size: :letter)
+```
+
+The following presets are defined in `PageSize::SIZE_MAP`:
+
+| Symbol | Width | Height | Notes |
+|--------|-------|--------|-------|
+| `:none` | 0 mm | 0 mm | No fixed size |
+| `:a3` | 297 mm | 420 mm | ISO A3 |
+| `:a4` | 210 mm | 297 mm | ISO A4 — **default** |
+| `:a5` | 148 mm | 210 mm | ISO A5 |
+| `:b4` | 250 mm | 353 mm | ISO B4 |
+| `:b5` | 176 mm | 250 mm | ISO B5 |
+| `:letter` | 215.9 mm | 279.4 mm | US Letter |
+| `:legal` | 215.9 mm | 355.6 mm | US Legal |
+| `:ledger` | 279.4 mm | 431.8 mm | US Ledger / Tabloid |
+
+<Note>
+All dimensions stored internally are in **points** (pt), not millimetres. One point = 1/72 inch. The millimetre values above are the standard paper dimensions converted for display.
+</Note>
+
+## Custom page size
+
+Create a `PageSize` directly with explicit point values. All arguments are floats representing points.
+
+```ruby
+one_inch = 72.0  # 1 in = 72 pt
+
+# Square page: 5 in × 5 in
+size = Plutoprint::PageSize.new(5 * one_inch, 5 * one_inch)
+
+Plutoprint.html_to_pdf(html, "output.pdf", size: size)
+```
+
+Constructor signatures (arguments are in points):
+
+```ruby
+Plutoprint::PageSize.new             # width=0, height=0
+Plutoprint::PageSize.new(wh)         # width=wh, height=wh
+Plutoprint::PageSize.new(width, height)
+```
+
+## Converting unit strings to points
+
+Use `Plutoprint.parse_length` to convert a human-readable unit string into the point value required by `PageSize.new`.
+
+```ruby
+width  = Plutoprint.parse_length("200mm")
+height = Plutoprint.parse_length("280mm")
+size   = Plutoprint::PageSize.new(width, height)
+
+Plutoprint.html_to_pdf(html, "output.pdf", size: size)
+```
+
+Supported units: `pt`, `pc`, `in`, `cm`, `mm`, `px`. The value must be a non-negative number immediately followed by the unit with no spaces.
+
+```ruby
+Plutoprint.parse_length("8.5in")   # => 612.0  (US Letter width)
+Plutoprint.parse_length("297mm")   # => 841.89… (A4 height)
+Plutoprint.parse_length("72pt")    # => 72.0
+Plutoprint.parse_length("2.54cm")  # => 72.0   (1 inch)
+```
+
+## Orientation helpers
+
+`PageSize` objects expose `#landscape` and `#portrait` methods that return a new `PageSize` with the longer dimension placed in the correct axis.
+
+```ruby
+a4 = Plutoprint::PAGE_SIZE_A4
+
+a4_landscape = a4.landscape  # width > height
+a4_portrait  = a4.portrait   # height > width
+```
+
+## Reading size values
+
+```ruby
+size = Plutoprint::PAGE_SIZE_LETTER
+
+size.width   # => 612.0  (points)
+size.height  # => 792.0  (points)
+size.to_a    # => [612.0, 792.0]
+size.to_h    # => { width: 612.0, height: 792.0 }
+```
+
+## CLI equivalent
+
+```bash
+# Preset symbol
+plutoprint convert input.html output.pdf --size letter
+
+# Other valid preset values
+plutoprint convert input.html output.pdf --size a4
+plutoprint convert input.html output.pdf --size legal
+```

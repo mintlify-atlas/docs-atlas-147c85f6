@@ -1,0 +1,120 @@
+---
+title: "HTMLPreprocessor"
+description: "Automatic relative URL absolutization for asset resolution"
+---
+
+`Plutoprint::HTMLPreprocessor` transforms HTML before it is passed to the PlutoBook rendering engine. Its primary job is converting relative asset URLs — `src="/images/logo.png"` or `href="//cdn.example.com/style.css"` — into fully-qualified absolute URLs so the renderer can fetch them correctly.
+
+<Tip>
+When using the Rack middleware, HTML preprocessing happens automatically. You only need to call `HTMLPreprocessor.process` manually if you are using `Book` directly with HTML that contains relative paths.
+</Tip>
+
+## Method signature
+
+```ruby
+Plutoprint::HTMLPreprocessor.process(html, root_url, protocol)
+```
+
+| Argument | Type | Description |
+|----------|------|-------------|
+| `html` | String | The raw HTML string to process |
+| `root_url` | String \| nil | Base URL prepended to root-relative paths (`/foo` → `https://example.com/foo`). Pass `nil` to skip this step. |
+| `protocol` | String \| nil | Protocol prepended to protocol-relative URLs (`//cdn.example.com/` → `https://cdn.example.com/`). Pass `nil` to skip this step. |
+
+Returns the transformed HTML string. The original string is not modified.
+
+## What it transforms
+
+`HTMLPreprocessor.process` applies two independent transformations:
+
+<Steps>
+  <Step title="Root-relative paths (when root_url is provided)">
+    Attributes of the form `href="/path"` or `src="/path"` are rewritten to include the full `root_url`.
+
+    ```ruby
+    html = '<img src="/images/logo.png">'
+    result = Plutoprint::HTMLPreprocessor.process(
+      html,
+      "https://example.com/",
+      nil
+    )
+    # => '<img src="https://example.com/images/logo.png">'
+    ```
+  </Step>
+  <Step title="Protocol-relative URLs (when protocol is provided)">
+    Attributes of the form `href="//host/path"` or `src="//host/path"` are rewritten to include the explicit protocol.
+
+    ```ruby
+    html = '<link href="//cdn.example.com/style.css">'
+    result = Plutoprint::HTMLPreprocessor.process(
+      html,
+      nil,
+      "https"
+    )
+    # => '<link href="https://cdn.example.com/style.css">'
+    ```
+  </Step>
+</Steps>
+
+Both transformations can be applied in a single call:
+
+```ruby
+result = Plutoprint::HTMLPreprocessor.process(
+  html,
+  "https://example.com/",
+  "https"
+)
+```
+
+## How the middleware uses it
+
+The Rack middleware calls `HTMLPreprocessor.process` automatically before handing the HTML to `Book`. It derives the arguments from the Rack environment:
+
+```ruby
+# Inside Plutoprint::Rack::Middleware#convert_response:
+root_url = Plutoprint.configuration.root_url || "#{env["rack.url_scheme"]}://#{env["HTTP_HOST"]}/"
+protocol = env["rack.url_scheme"]
+html = HTMLPreprocessor.process(html, root_url, protocol)
+```
+
+- `root_url` comes from `Plutoprint.configuration.root_url` if set, otherwise it is reconstructed from the Rack request environment.
+- `protocol` is always taken from `rack.url_scheme` (`"http"` or `"https"`).
+
+You can override `root_url` globally to point the renderer at a different host, for example when the PDF renderer runs in a separate process or container from the web server:
+
+```ruby
+Plutoprint.configure do |config|
+  config.root_url = "https://internal.myapp.example.com/"
+end
+```
+
+## Using HTMLPreprocessor with Book directly
+
+When you build a `Book` yourself without going through the middleware, call `HTMLPreprocessor.process` before `book.load_html` if your HTML contains relative URLs.
+
+```ruby
+html = File.read("report.html")
+root_url = "https://example.com/"
+protocol = "https"
+
+processed_html = Plutoprint::HTMLPreprocessor.process(html, root_url, protocol)
+
+book = Plutoprint::Book.new(size: :a4, margins: :normal, media: :print)
+book.load_html(processed_html, "", "", root_url)
+book.write_to_pdf("report.pdf")
+```
+
+## Passing nil to skip a step
+
+Either argument can be `nil` to skip that transformation entirely. This is useful if your HTML already contains fully-qualified URLs, or if you are only serving from one protocol.
+
+```ruby
+# Only fix protocol-relative URLs; leave root-relative paths alone
+Plutoprint::HTMLPreprocessor.process(html, nil, "https")
+
+# Only fix root-relative paths; leave protocol-relative URLs alone
+Plutoprint::HTMLPreprocessor.process(html, "https://example.com/", nil)
+
+# No transformation at all
+Plutoprint::HTMLPreprocessor.process(html, nil, nil)
+```

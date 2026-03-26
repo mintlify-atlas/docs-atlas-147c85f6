@@ -1,0 +1,125 @@
+---
+title: "Page Margins"
+description: "Margin presets and custom margin configuration"
+---
+
+Margins define the whitespace between the page edge and the rendered content. You can use a preset symbol, a hash with per-side unit strings, or a `PageMargins` object with explicit point values.
+
+## Preset symbols
+
+Pass a symbol to the `margins:` option in any convenience method, `Book.new`, or `Plutoprint.configure`.
+
+```ruby
+Plutoprint.html_to_pdf(html, "output.pdf", margins: :wide)
+```
+
+The following presets are defined in `PageMargins::MARGINS_MAP`:
+
+| Symbol | Top | Right | Bottom | Left |
+|--------|-----|-------|--------|------|
+| `:none` | 0 | 0 | 0 | 0 |
+| `:narrow` | 0.5 in | 0.5 in | 0.5 in | 0.5 in |
+| `:normal` | 1 in | 1 in | 1 in | 1 in | 
+| `:moderate` | 1 in | 0.75 in | 1 in | 0.75 in |
+| `:wide` | 1 in | 2 in | 1 in | 2 in |
+
+`:normal` is the default when no `margins:` option is provided.
+
+## Hash form with unit strings
+
+For per-side control, pass a hash. Values can be unit strings or numeric point values.
+
+```ruby
+Plutoprint.html_to_pdf(
+  html,
+  "output.pdf",
+  margins: {
+    top:    "0.75in",
+    right:  "19mm",
+    bottom: "54pt",
+    left:   "2cm"
+  }
+)
+```
+
+Supported units in string values: `in`, `mm`, `pt`, `cm`, `px`, `pc`. Numeric values are treated as points.
+
+Omitted sides default to `0.0`. Use deep merge (via `Plutoprint.set_options`) if you only want to override one side while preserving the rest.
+
+## Custom PageMargins object
+
+Create a `PageMargins` directly using point values. All arguments are floats.
+
+```ruby
+one_inch = 72.0  # 1 in = 72 pt
+
+margins = Plutoprint::PageMargins.new(
+  one_inch,        # top
+  0.75 * one_inch, # right
+  one_inch,        # bottom
+  0.75 * one_inch  # left
+)
+
+Plutoprint.html_to_pdf(html, "output.pdf", margins: margins)
+```
+
+Constructor signatures (arguments are in points):
+
+```ruby
+Plutoprint::PageMargins.new                   # all sides = 0
+Plutoprint::PageMargins.new(all)              # all sides = all
+Plutoprint::PageMargins.new(tb, rl)           # top=bottom=tb, right=left=rl
+Plutoprint::PageMargins.new(t, rl, b)         # top=t, right=left=rl, bottom=b
+Plutoprint::PageMargins.new(t, r, b, l)       # each side explicit
+```
+
+## Reading margin values
+
+```ruby
+m = Plutoprint::PAGE_MARGINS_NORMAL
+
+m.top     # => 72.0  (1 in)
+m.right   # => 72.0
+m.bottom  # => 72.0
+m.left    # => 72.0
+m.to_a    # => [72.0, 72.0, 72.0, 72.0]
+m.to_h    # => { top: 72.0, right: 72.0, bottom: 72.0, left: 72.0 }
+```
+
+## Mixing with Plutoprint.configure
+
+You can override individual sides in the global config; the deep merge preserves unset sides from earlier tiers.
+
+```ruby
+Plutoprint.configure do |config|
+  config.options = {
+    margins: {
+      top:    "0.75in",
+      right:  "0.75in",
+      bottom: "0.75in",
+      left:   "0.75in"
+    }
+  }
+end
+```
+
+Per-request overrides via `Plutoprint.set_options` are deep-merged on top, so you can change only one side:
+
+```ruby
+Plutoprint.set_options(request, margins: { top: "0.5in" })
+# right, bottom, left are preserved from the global config
+```
+
+## CLI equivalents
+
+```bash
+# Preset
+plutoprint convert input.html output.pdf --margins wide
+
+# Custom per-side margins
+plutoprint convert input.html output.pdf \
+  --margin-top 0.75in \
+  --margin-right 0.5in \
+  --margin-bottom 0.75in \
+  --margin-left 0.5in
+```

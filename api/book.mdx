@@ -1,0 +1,379 @@
+---
+title: "Plutoprint::Book"
+description: "Low-level Book class for advanced PDF and PNG rendering workflows"
+---
+
+`Plutoprint::Book` is the core rendering object. The convenience methods (`html_to_pdf`, `url_to_pdf`, etc.) are thin wrappers around it. Use `Book` directly when you need finer control — for example, to inspect `page_count` before writing, set multiple metadata fields, or write the same document to multiple outputs.
+
+---
+
+## Constructor
+
+```ruby
+book = Plutoprint::Book.new(size:, margins:, media:)
+```
+
+<ParamField path="size" type="Symbol" default=":a4">
+  Page size for the rendered document. One of: `:none`, `:a3`, `:a4`, `:a5`, `:b4`, `:b5`, `:letter`, `:legal`, `:ledger`.
+</ParamField>
+
+<ParamField path="margins" type="Symbol | Hash" default=":normal">
+  Page margins. Preset symbols: `:none`, `:narrow`, `:normal`, `:moderate`, `:wide`. Or a hash with keys `:top`, `:right`, `:bottom`, `:left` accepting unit strings (`"0.75in"`, `"19mm"`, `"54pt"`, `"2cm"`, `"100px"`) or numeric point values.
+</ParamField>
+
+<ParamField path="media" type="Symbol" default=":print">
+  CSS media type applied during rendering. Either `:print` or `:screen`.
+</ParamField>
+
+---
+
+## Instance Methods
+
+### `load_html`
+
+Loads an HTML string into the book for rendering.
+
+```ruby
+book.load_html(html, user_style, user_script, base_url)
+```
+
+<ParamField path="html" type="String" required>
+  The HTML content to load.
+</ParamField>
+
+<ParamField path="user_style" type="String" required>
+  CSS to inject before rendering. Pass an empty string `""` if unused.
+</ParamField>
+
+<ParamField path="user_script" type="String" required>
+  JavaScript to pass to PlutoBook. Pass an empty string `""` if unused.
+</ParamField>
+
+<ParamField path="base_url" type="String">
+  Base URL for resolving relative asset references (images, stylesheets, etc.).
+</ParamField>
+
+---
+
+### `load_url`
+
+Fetches a URL and loads the response into the book for rendering.
+
+```ruby
+book.load_url(url, user_style, user_script)
+```
+
+<ParamField path="url" type="String" required>
+  An `http://` or `https://` URL to fetch.
+</ParamField>
+
+<ParamField path="user_style" type="String" required>
+  CSS to inject before rendering. Pass an empty string `""` if unused.
+</ParamField>
+
+<ParamField path="user_script" type="String" required>
+  JavaScript to pass to PlutoBook. Pass an empty string `""` if unused.
+</ParamField>
+
+---
+
+### `page_count`
+
+Returns the number of pages in the rendered document.
+
+```ruby
+book.page_count # => Integer
+```
+
+<Note>
+  Call `load_html` or `load_url` before reading `page_count`. The value is only available after content has been loaded and laid out.
+</Note>
+
+---
+
+### `set_metadata`
+
+Sets a PDF metadata field on the document.
+
+```ruby
+book.set_metadata(key, value)
+```
+
+<ParamField path="key" type="Symbol" required>
+  The metadata field to set. One of: `:title`, `:author`, `:subject`, `:keywords`, `:creator`, `:creation_date`, `:modification_date`.
+</ParamField>
+
+<ParamField path="value" type="String" required>
+  The value to assign to the metadata field.
+</ParamField>
+
+---
+
+### `metadata`
+
+Reads a PDF metadata field from the document.
+
+```ruby
+book.metadata(key) # => String
+```
+
+<ParamField path="key" type="Symbol" required>
+  The metadata field to read. One of: `:title`, `:author`, `:subject`, `:keywords`, `:creator`, `:creation_date`, `:modification_date`.
+</ParamField>
+
+---
+
+### `write_to_pdf`
+
+Writes the rendered document to a PDF file on disk.
+
+```ruby
+book.write_to_pdf(path)
+```
+
+<ParamField path="path" type="String" required>
+  Absolute or relative file path where the PDF will be written.
+</ParamField>
+
+---
+
+### `write_to_pdf_stream`
+
+Writes the rendered document as PDF bytes to an IO object.
+
+```ruby
+book.write_to_pdf_stream(io)
+```
+
+<ParamField path="io" type="IO" required>
+  Any IO-like object that responds to `#write` — e.g. `StringIO`, `File`, a Rack response body, etc.
+</ParamField>
+
+---
+
+### `write_to_png`
+
+Writes the rendered document to a PNG file on disk.
+
+```ruby
+book.write_to_png(path, width, height)
+```
+
+<ParamField path="path" type="String" required>
+  Absolute or relative file path where the PNG will be written.
+</ParamField>
+
+<ParamField path="width" type="Integer" required>
+  Output image width in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+<ParamField path="height" type="Integer" required>
+  Output image height in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+---
+
+### `write_to_png_stream`
+
+Writes the rendered document as PNG bytes to an IO object.
+
+```ruby
+book.write_to_png_stream(io, width, height)
+```
+
+<ParamField path="io" type="IO" required>
+  Any IO-like object that responds to `#write`.
+</ParamField>
+
+<ParamField path="width" type="Integer" required>
+  Output image width in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+<ParamField path="height" type="Integer" required>
+  Output image height in pixels. Pass `-1` for automatic sizing.
+</ParamField>
+
+---
+
+## Examples
+
+### Complete workflow: load HTML, set metadata, write to file
+
+```ruby
+require "plutoprint"
+
+book = Plutoprint::Book.new(size: :letter, margins: :normal, media: :print)
+
+book.load_html(
+  "<h1>Quarterly Report</h1><p>Q3 results...</p>",
+  "body { font-family: Georgia, serif; }",
+  ""
+)
+
+puts "Pages: #{book.page_count}"
+
+book.set_metadata(:title, "Q3 Quarterly Report")
+book.set_metadata(:author, "Finance Team")
+book.set_metadata(:subject, "Financial Results")
+book.set_metadata(:keywords, "quarterly, finance, report")
+book.set_metadata(:creator, "PlutoPrint Ruby")
+
+book.write_to_pdf("q3_report.pdf")
+```
+
+### Streaming output to StringIO
+
+```ruby
+require "plutoprint"
+require "stringio"
+
+book = Plutoprint::Book.new(size: :a4, margins: :normal, media: :print)
+book.load_html("<h1>Invoice #1042</h1>", "", "")
+
+book.set_metadata(:title, "Invoice #1042")
+
+io = StringIO.new
+book.write_to_pdf_stream(io)
+
+pdf_bytes = io.string
+# Send pdf_bytes as a response, attach to email, etc.
+```
+
+### Load from URL and write PNG
+
+```ruby
+require "plutoprint"
+
+book = Plutoprint::Book.new(size: :a4, margins: :none, media: :screen)
+book.load_url("https://example.com", "", "")
+
+book.write_to_png("screenshot.png", 1280, -1)
+```
+
+### Reading metadata back
+
+```ruby
+book.set_metadata(:title, "My Document")
+puts book.metadata(:title) # => "My Document"
+```
+
+---
+
+## Inspection methods
+
+### `page_size`
+
+Returns the `PageSize` object the book was created with.
+
+```ruby
+book = Plutoprint::Book.new(size: :letter)
+size = book.page_size
+size.width   # => 612.0
+size.height  # => 792.0
+```
+
+### `page_margins`
+
+Returns the `PageMargins` object the book was created with.
+
+```ruby
+book = Plutoprint::Book.new(margins: :wide)
+margins = book.page_margins
+margins.top    # => 72.0
+margins.right  # => 144.0
+```
+
+### `media_type`
+
+Returns the media type integer constant the book was created with (e.g. `Plutoprint::MEDIA_TYPE_PRINT`).
+
+```ruby
+book = Plutoprint::Book.new(media: :screen)
+book.media_type  # => Plutoprint::MEDIA_TYPE_SCREEN
+```
+
+### `viewport_width` / `viewport_height`
+
+Returns the viewport width or height in points. Available after the book is created.
+
+```ruby
+book = Plutoprint::Book.new
+puts book.viewport_width   # > 0
+puts book.viewport_height  # > 0
+```
+
+### `page_size_at(index)`
+
+Returns the `PageSize` for a specific page by zero-based index. Only meaningful after content has been loaded.
+
+```ruby
+book.load_html("<html><body><p>Test</p></body></html>")
+size = book.page_size_at(0)
+size.width  # => width of the first page
+```
+
+---
+
+## Content management
+
+### `clear_content`
+
+Clears all loaded content from the book, resetting `page_count` to `0`. Use this to reuse a `Book` instance for multiple renders.
+
+```ruby
+book = Plutoprint::Book.new
+book.load_html("<p>First document</p>")
+puts book.page_count  # => 1
+
+book.clear_content
+puts book.page_count  # => 0
+
+book.load_html("<p>Second document</p>")
+puts book.page_count  # => 1
+```
+
+---
+
+## Custom resource fetcher
+
+### `custom_resource_fetcher` / `custom_resource_fetcher=`
+
+Assigns or reads a custom `ResourceFetcher` for this book. Assign before calling `load_html` or `load_url`. Set to `nil` to revert to the default PlutoBook HTTP fetcher.
+
+```ruby
+book = Plutoprint::Book.new
+book.custom_resource_fetcher = MyFetcher.new
+book.load_html(html, "", "")
+book.write_to_pdf("output.pdf")
+
+# Remove the custom fetcher
+book.custom_resource_fetcher = nil
+```
+
+See the [ResourceFetcher](/api/resource-fetcher) page for how to implement a custom fetcher.
+
+---
+
+## Low-level rendering
+
+### `render_page(canvas, index)`
+
+Renders a single page (zero-based index) onto a `Canvas`. Useful when you need to composite specific pages or render to an `ImageCanvas` directly.
+
+```ruby
+book.load_html("<html><body><p>Page content</p></body></html>")
+canvas = Plutoprint::ImageCanvas.new(800, 1100)
+book.render_page(canvas, 0)
+canvas.write_to_png("page_0.png")
+canvas.finish
+```
+
+### `render_document(canvas)`
+
+Renders all pages of the document onto a `Canvas`.
+
+```ruby
+canvas = Plutoprint::ImageCanvas.new(800, 1100)
+book.render_document(canvas)
+canvas.finish
+```

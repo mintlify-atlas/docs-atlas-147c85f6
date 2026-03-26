@@ -1,0 +1,148 @@
+---
+title: "Options Reference"
+description: "Complete reference for all PlutoPrint rendering options"
+---
+
+Rendering options control page size, margins, media type, and injected CSS/JS. They can be set project-wide in `Plutoprint.configure` or per-request via `Plutoprint.set_options`.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `size` | Symbol | `:a4` | Page dimensions |
+| `margins` | Symbol or Hash | `:normal` | Page margins — preset or custom per-side |
+| `media` | Symbol | `:print` | CSS media type applied during rendering |
+| `user_style` | String | `nil` | CSS injected before rendering |
+| `user_script` | String | `nil` | JavaScript passed to PlutoBook |
+
+---
+
+## Options
+
+<ParamField path="options.size" type="Symbol" default=":a4">
+  Page dimensions for the rendered output. Must be one of the supported symbols.
+
+  | Symbol | Description |
+  |--------|-------------|
+  | `:none` | No fixed size (content-sized) |
+  | `:a3` | A3 (297 × 420 mm) |
+  | `:a4` | A4 (210 × 297 mm) |
+  | `:a5` | A5 (148 × 210 mm) |
+  | `:b4` | B4 (250 × 353 mm) |
+  | `:b5` | B5 (176 × 250 mm) |
+  | `:letter` | US Letter (8.5 × 11 in) |
+  | `:legal` | US Legal (8.5 × 14 in) |
+  | `:ledger` | US Ledger (11 × 17 in) |
+
+  ```ruby
+  # Project-wide
+  config.options = { size: :letter }
+
+  # Per-request
+  Plutoprint.set_options(request, size: :a3)
+  ```
+</ParamField>
+
+<ParamField path="options.margins" type="Symbol | Hash" default=":normal">
+  Page margins. Accepts a preset symbol or a hash with individual sides.
+
+  **Preset symbols:**
+
+  | Preset | Top | Right | Bottom | Left |
+  |--------|-----|-------|--------|------|
+  | `:none` | 0 | 0 | 0 | 0 |
+  | `:narrow` | 0.5in | 0.5in | 0.5in | 0.5in |
+  | `:normal` | 1in | 1in | 1in | 1in |
+  | `:moderate` | 1in | 0.75in | 1in | 0.75in |
+  | `:wide` | 1in | 2in | 1in | 2in |
+
+  **Custom hash:**
+
+  Provide a hash with `:top`, `:right`, `:bottom`, and/or `:left` keys. Values can be unit strings or numeric point values. Any omitted sides default to `0`.
+
+  Supported unit strings:
+
+  | Format | Example |
+  |--------|---------|
+  | Inches | `"0.75in"` |
+  | Millimetres | `"19mm"` |
+  | Points | `"54pt"` |
+  | Centimetres | `"2cm"` |
+  | Pixels | `"100px"` |
+  | Numeric (points) | `54.0` |
+
+  <CodeGroup>
+
+  ```ruby Preset
+  config.options = { margins: :narrow }
+  ```
+
+  ```ruby Custom hash
+  config.options = {
+    margins: {
+      top: "0.75in",
+      right: "19mm",
+      bottom: "54pt",
+      left: "2cm"
+    }
+  }
+  ```
+
+  ```ruby Mixed units
+  config.options = {
+    margins: { top: "1in", right: "1in", bottom: "1in", left: "0.5in" }
+  }
+  ```
+
+  </CodeGroup>
+
+  <Note>
+    When merging a margins hash at the per-request level, only the keys you provide are overridden. Omitted sides retain their value from the project-wide config.
+  </Note>
+</ParamField>
+
+<ParamField path="options.media" type="Symbol" default=":print">
+  The CSS media type applied when rendering the document. Controls which CSS rules are active during conversion.
+
+  | Symbol | CSS media |
+  |--------|-----------|
+  | `:print` | `print` — print-specific styles active |
+  | `:screen` | `screen` — screen styles active |
+
+  ```ruby
+  # Use screen styles (useful when your app has @media screen rules)
+  config.options = { media: :screen }
+  ```
+</ParamField>
+
+<ParamField path="options.user_style" type="string" default="nil">
+  A CSS string injected into the document before rendering. Useful for applying print-specific overrides, zoom adjustments, or hiding interactive elements.
+
+  ```ruby
+  config.options = {
+    user_style: "html { zoom: 0.8; } .no-print { display: none; }"
+  }
+  ```
+
+  <Tip>
+    `user_style` is the idiomatic way to replicate Grover's `scale` option. Use `html { zoom: 0.8; }` for an 80% scale equivalent.
+  </Tip>
+</ParamField>
+
+<ParamField path="options.user_script" type="string" default="nil">
+  A JavaScript string passed to PlutoBook before rendering.
+
+  ```ruby
+  config.options = {
+    user_script: "document.querySelectorAll('.interactive').forEach(el => el.remove());"
+  }
+  ```
+
+  <Warning>
+    PlutoPrint has limited JavaScript support compared to a full browser engine. It does not execute arbitrary browser JS. Guard any browser-specific scripts (such as `window.print()`) behind a server-side PDF detection check.
+  </Warning>
+</ParamField>
+
+## CSS support
+
+PlutoPrint renders using the PlutoBook engine, which supports **CSS 2.1 with some CSS 3 features**. Complex CSS Grid and Flexbox layouts may render differently from a browser.
+
+Simple table-based print layouts work well. If you are migrating from a Chromium-based renderer, test your layouts carefully and use `user_style` to patch any differences.

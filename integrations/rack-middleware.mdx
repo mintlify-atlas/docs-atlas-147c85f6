@@ -1,0 +1,118 @@
+---
+title: "Rack middleware"
+description: "Add PlutoPrint middleware to any Rack application"
+---
+
+The `Plutoprint::Rack::Middleware` intercepts requests ending in `.pdf` (and optionally `.png`), strips the extension, lets your app render its normal HTML response, then converts that HTML to a PDF or PNG and returns it with the correct content type.
+
+## Setup
+
+For Sinatra, Hanami, Roda, or any Rack-compatible app, require and mount the middleware explicitly:
+
+```ruby
+require "plutoprint"
+require "plutoprint/rack/middleware"
+
+use Plutoprint::Rack::Middleware
+```
+
+<Note>
+  In Rails, a Railtie registers the middleware automatically. You do not need this setup step. See the [Rails integration](/integrations/rails) page.
+</Note>
+
+## How it works
+
+When a request arrives for `/reports/1.pdf`, the middleware:
+
+1. Detects the `.pdf` extension and strips it from `PATH_INFO`, rewriting the path to `/reports/1`.
+2. Adds `text/html` to the `HTTP_ACCEPT` header so your app returns HTML.
+3. Sets `request.env["plutoprint.middleware"] = true` in the Rack env.
+4. Passes the modified request to your app and collects the HTML response.
+5. Converts the HTML to PDF using the PlutoBook engine.
+6. Returns the PDF with `Content-Type: application/pdf` and the correct `Content-Length`.
+
+The same flow applies to `.png` requests when PNG interception is enabled, returning `Content-Type: image/png`.
+
+<Tip>
+  The middleware only converts responses with a `200` status and a `text/html` or `application/xhtml+xml` content type. Other responses pass through unchanged.
+</Tip>
+
+## Enabling PNG interception
+
+PDF interception is on by default. PNG interception is off by default. Enable it in your configuration:
+
+```ruby
+Plutoprint.configure do |config|
+  config.use_pdf_middleware = true   # default: true
+  config.use_png_middleware = true   # default: false
+end
+```
+
+## Ignoring paths and requests
+
+Use `ignore_path` to skip conversion for specific paths, and `ignore_request` for full request-level control.
+
+### `ignore_path`
+
+Accepts a `String`, `Regexp`, or `Proc`:
+
+```ruby
+Plutoprint.configure do |config|
+  # Skip paths starting with /admin
+  config.ignore_path = "/admin"
+
+  # Skip paths matching a pattern
+  config.ignore_path = /\/api\//
+
+  # Skip based on custom path logic
+  config.ignore_path = ->(path) { path.include?("/_health") }
+end
+```
+
+### `ignore_request`
+
+Accepts a `Proc` that receives the full `Rack::Request` object:
+
+```ruby
+Plutoprint.configure do |config|
+  config.ignore_request = ->(request) { request.params["skip_pdf"] }
+end
+```
+
+## Detecting PDF mode in your app
+
+The middleware sets `request.env["plutoprint.middleware"]` to `true` while processing a conversion request. Use this to adjust your response — for example, to skip analytics tracking, render a minimal layout, or suppress browser-only JavaScript.
+
+```ruby
+# Sinatra example
+get "/reports/:id" do
+  @pdf = request.env["plutoprint.middleware"]
+  erb :report, layout: @pdf ? :print : :application
+end
+```
+
+## Per-request options
+
+Set `request.env["plutoprint.options"]` before the middleware reads it to override PDF options for a single request:
+
+```ruby
+request.env["plutoprint.options"] = { size: :letter, margins: { top: "0.5in" } }
+```
+
+This merges with global options, with per-request values taking precedence. In Rails, use `Plutoprint.set_options(request, ...)` as a convenience wrapper — see the [Rails integration](/integrations/rails) page.
+
+## Rack 2 and Rack 3 compatibility
+
+Rack 3 uses lowercase header keys (`content-type`, `content-length`). Rack 2 uses capitalized keys (`Content-Type`, `Content-Length`). The middleware detects the Rack version at runtime and writes headers in the correct case, and clears both variants before setting new values to avoid duplicates.
+
+## Thread safety
+
+The middleware calls `dup` on itself at the start of every request:
+
+```ruby
+def call(env)
+  dup._call(env)
+end
+```
+
+This gives each request its own middleware instance, so per-request state (the matched path, the pre-request env snapshot) is never shared between concurrent requests.
